@@ -1,0 +1,35 @@
+# .github/workflows/ego-quote.yml
+name: ego-quote
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * *"   # 08:00 Europe/Warsaw
+
+permissions:
+  models: read             # kluczowe: pozwala Actions wołać GitHub Models
+
+jobs:
+  gen-quote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call GitHub Models to generate a 1–sentence quote about ego (PL)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # w Actions dostępny automatycznie
+        run: |
+          PROMPT='Napisz jedną krótką (<= 20 słów) refleksję o ego, łagodny ton, bez moralizowania. Dodaj 3–5 hashtagów.'
+          curl "https://models.github.ai/inference/chat/completions" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -d "{
+              \"model\":\"openai/gpt-4o\",
+              \"messages\":[{\"role\":\"user\",\"content\":\"$PROMPT\"}],
+              \"max_tokens\":120
+            }" \
+            | jq -r '.choices[0].message.content' > quote.txt
+          echo "Generated:"; cat quote.txt
+
+      - name: Upload artifact (quote)
+        uses: actions/upload-artifact@v4
+        with:
+          name: todays-quote
+          path: quote.txt
